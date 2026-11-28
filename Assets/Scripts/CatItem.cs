@@ -26,7 +26,6 @@ public class CatItem : MonoBehaviour
         lookScript = GetComponent<looking>();
         col = GetComponent<Collider>();
 
-        // Если кот изначально лежит на сцене (не в руках), считаем его установленным
         if (pickUpScript != null && !pickUpScript.picked)
         {
             isPlaced = true;
@@ -37,21 +36,36 @@ public class CatItem : MonoBehaviour
     {
         if (playerMovement == null) return;
 
-        Vector2Int playerCell = GetCellFromPosition(playerMovement.transform.position);
-
         Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
         if (Physics.Raycast(ray, out RaycastHit hit))
         {
             Vector2Int targetCell = GetCellFromPosition(hit.point);
+            Vector3 cellCenter = CellToWorld(targetCell);
 
+            Vector2Int playerCell = GetCellFromPosition(playerMovement.transform.position);
             int diffX = Mathf.Abs(targetCell.x - playerCell.x);
             int diffY = Mathf.Abs(targetCell.y - playerCell.y);
 
             if (diffX <= 1 && diffY <= 1)
             {
+                float offsetX = Mathf.Abs(hit.point.x - cellCenter.x);
+                float offsetZ = Mathf.Abs(hit.point.z - cellCenter.z);
+
+                if (offsetX > 0.4f || offsetZ > 0.4f)
+                {
+                    Debug.Log("Клик на краю клетки. Поставьте кота ближе к центру.");
+                    return;
+                }
+
                 if (HasItemPlaceAt(targetCell))
                 {
                     Debug.Log("Тут место для предмета! Кота сюда нельзя.");
+                    return;
+                }
+
+                if (IsCellBlocked(cellCenter))
+                {
+                    Debug.Log("Нельзя поставить кота: в центре клетки находится стена.");
                     return;
                 }
 
@@ -71,25 +85,34 @@ public class CatItem : MonoBehaviour
         }
     }
 
+    bool IsCellBlocked(Vector3 worldPos)
+    {
+        if (playerMovement == null) return false;
+
+        LayerMask wallLayer = playerMovement.wallLayer;
+        float checkRadius = 0.2f;
+        Vector3 checkCenter = new Vector3(worldPos.x, worldPos.y + 0.5f, worldPos.z);
+
+        return Physics.CheckSphere(checkCenter, checkRadius, wallLayer);
+    }
+
     void PlaceCat(Vector2Int targetCell)
     {
-        Vector3 targetPos = CellToWorld(targetCell);
+        // Берем высоту пола в клетке, чтобы кот встал ровно
+        float floorY = GetFloorHeight(targetCell);
+
+        Vector3 targetPos = new Vector3(targetCell.x + 0.5f, floorY, targetCell.y + 0.5f);
         transform.position = targetPos;
         transform.SetParent(null);
 
-        // 1. Освобождаем руки
         pickUpScript.DropItem();
         pickUpScript.picked = false;
 
-        // 2. Отключаем поворот к камере
         if (lookScript != null) lookScript.enabled = false;
-
-        // 3. Включаем коллайдер обратно
         if (col != null) col.enabled = true;
 
         isPlaced = true;
 
-        // 4. Включаем пол
         affectedTiles.Clear();
         EnableFloorArea(targetCell, floorRadius);
         Debug.Log($"Кот установлен. Включено клеток: {affectedTiles.Count}");
@@ -97,8 +120,18 @@ public class CatItem : MonoBehaviour
 
     public void PickUpCat()
     {
-        // Убрали проверку isPlaced, чтобы поднять кота, даже если он лежал на сцене изначально
         if (playerMovement == null || playerMovement.holdPoint == null) return;
+
+        Vector2Int catCell = GetCellFromPosition(transform.position);
+        Vector2Int playerCell = GetCellFromPosition(playerMovement.transform.position);
+        int diffX = Mathf.Abs(catCell.x - playerCell.x);
+        int diffY = Mathf.Abs(catCell.y - playerCell.y);
+
+        if (diffX > 1 || diffY > 1)
+        {
+            Debug.Log("Кот слишком далеко! Поднимать можно только в зоне 3x3.");
+            return;
+        }
 
         int count = affectedTiles.Count;
         foreach (var tile in affectedTiles)
@@ -106,7 +139,6 @@ public class CatItem : MonoBehaviour
             if (tile != null) tile.RestoreOriginal();
         }
         affectedTiles.Clear();
-        Debug.Log($"Кот поднят. Возвращено клеток: {count}");
 
         isPlaced = false;
 
@@ -139,7 +171,6 @@ public class CatItem : MonoBehaviour
                     {
                         tile.ForceEnable();
                         affectedTiles.Add(tile);
-                        Debug.Log($"Включен пол: {tile.gameObject.name}");
                         break;
                     }
                 }
@@ -169,6 +200,20 @@ public class CatItem : MonoBehaviour
         return false;
     }
 
+    float GetFloorHeight(Vector2Int cell)
+    {
+        // Здесь мы получаем координаты БЕЗ вызова GetFloorHeight (используем прямую формулу)
+        Vector3 worldPos = new Vector3(cell.x + 0.5f, 0, cell.y + 0.5f);
+
+        RaycastHit[] hits = Physics.RaycastAll(new Vector3(worldPos.x, floorCheckHeight, worldPos.z), Vector3.down, floorCheckHeight * 2f);
+        foreach (var hit in hits)
+        {
+            FloorTile tile = hit.collider.GetComponent<FloorTile>();
+            if (tile != null) return tile.floorHeight;
+        }
+        return 0f;
+    }
+
     private Vector2Int GetCellFromPosition(Vector3 worldPos)
     {
         int x = Mathf.RoundToInt(worldPos.x - 0.5f);
@@ -178,6 +223,7 @@ public class CatItem : MonoBehaviour
 
     private Vector3 CellToWorld(Vector2Int cell)
     {
+        // ИСПРАВЛЕНИЕ: здесь больше нет вызова GetFloorHeight, чтобы не было рекурсии
         return new Vector3(cell.x + 0.5f, transform.position.y, cell.y + 0.5f);
     }
 }

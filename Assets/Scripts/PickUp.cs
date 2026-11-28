@@ -63,18 +63,25 @@ public class PickUp : MonoBehaviour
         if (col != null) col.enabled = false;
     }
 
+    // ИСПРАВЛЕННЫЙ МЕТОД ВЫБРОСА
     public void DropItem()
     {
         picked = false;
         transform.SetParent(null);
 
-        if (rb != null) rb.isKinematic = false;
+        // Сбрасываем физику, чтобы предмет не улетал в воздух
+        if (rb != null)
+        {
+            rb.isKinematic = false;
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+        }
+
         if (col != null) col.enabled = true;
 
         if (player != null) player.ClearHeldItem();
     }
 
-    // ВЫЗЫВАЕТСЯ ИЗ PlayerMovement ПРИ КЛИКЕ ПКМ
     public void OnInteract(PlayerMovement pm)
     {
         if (objective == null)
@@ -83,17 +90,14 @@ public class PickUp : MonoBehaviour
             return;
         }
 
-        // --- НОВОЕ: Задание "Переключить клетки пола" ---
         if (objective is QuestObjectiveToggleFloors toggleObjective)
         {
-            // Вызываем переключение (включить/выключить)
             toggleObjective.Toggle();
-            Wipe(); // Визуальный эффект, если нужно
+            Wipe();
             return;
         }
 
-        // --- Задание "Уничтожить предмет" ---
-        if (isCompleted) return; // Для остальных заданий выполнение одноразовое
+        if (isCompleted) return;
 
         if (objective is QuestObjectiveDestroy destroyObjective)
         {
@@ -121,7 +125,6 @@ public class PickUp : MonoBehaviour
             return;
         }
 
-        // --- Задание "Клик на высоте" ---
         if (objective is QuestObjectiveClickAtHeight clickObjective)
         {
             float playerY = pm.transform.position.y;

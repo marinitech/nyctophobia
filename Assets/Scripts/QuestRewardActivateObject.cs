@@ -4,61 +4,47 @@ using UnityEngine;
 public class QuestRewardActivateObject : QuestReward
 {
     [Header("Активация (Обязательно)")]
-    [Tooltip("Имя объекта в сцене, который нужно ВКЛЮЧИТЬ (объект должен быть выключен изначально)")]
     public string targetObjectToActivate;
 
     [Header("Деактивация (Необязательно)")]
-    [Tooltip("Имя объекта в сцене, который нужно ВЫКЛЮЧИТЬ (оставьте пустым, если не нужно)")]
     public string targetObjectToDeactivate;
 
     public override void Execute()
     {
-        // 1. Включаем объект
+        // 1. Начисляем очки (вызов базового метода)
+        base.Execute();
+
+        // 2. Включаем объект
         if (!string.IsNullOrEmpty(targetObjectToActivate))
         {
-            GameObject objToActivate = FindObjectByNameInScene(targetObjectToActivate);
-            if (objToActivate != null)
+            GameObject obj = FindObjectByNameInScene(targetObjectToActivate);
+            if (obj != null)
             {
-                objToActivate.SetActive(true);
-                Debug.Log($"Объект {targetObjectToActivate} успешно активирован!");
+                obj.SetActive(true);
+                Debug.Log($"Объект {targetObjectToActivate} активирован.");
             }
-            else
-            {
-                Debug.LogError($"Объект для активации с именем '{targetObjectToActivate}' не найден в сцене!");
-            }
-        }
-        else
-        {
-            Debug.LogWarning("В награде не указан объект для активации.");
+            else Debug.LogError($"Объект '{targetObjectToActivate}' не найден!");
         }
 
-        // 2. Выключаем объект (если указан)
+        // 3. Выключаем объект
         if (!string.IsNullOrEmpty(targetObjectToDeactivate))
         {
-            GameObject objToDeactivate = FindObjectByNameInScene(targetObjectToDeactivate);
-            if (objToDeactivate != null)
+            GameObject obj = FindObjectByNameInScene(targetObjectToDeactivate);
+            if (obj != null)
             {
-                objToDeactivate.SetActive(false);
-                Debug.Log($"Объект {targetObjectToDeactivate} успешно деактивирован!");
+                obj.SetActive(false);
+                Debug.Log($"Объект {targetObjectToDeactivate} деактивирован.");
             }
-            else
-            {
-                Debug.LogError($"Объект для деактивации с именем '{targetObjectToDeactivate}' не найден в сцене!");
-            }
+            else Debug.LogError($"Объект '{targetObjectToDeactivate}' не найден!");
         }
     }
 
-    // Вспомогательный метод для поиска объекта по имени, даже если он выключен
     private GameObject FindObjectByNameInScene(string name)
     {
         GameObject[] allObjects = Resources.FindObjectsOfTypeAll<GameObject>();
         foreach (var obj in allObjects)
         {
-            // Проверяем, что объект находится в сцене (а не в префабе или папке Assets)
-            if (obj.name == name && obj.scene.IsValid())
-            {
-                return obj;
-            }
+            if (obj.name == name && obj.scene.IsValid()) return obj;
         }
         return null;
     }

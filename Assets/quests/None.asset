@@ -12,3 +12,4 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e708ace2534909b45b5558e2c1bf63e0, type: 3}
   m_Name: None
   m_EditorClassIdentifier: Assembly-CSharp::QuestRewardNone
+  pointsToGive: 1

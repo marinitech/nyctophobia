@@ -1,7 +1,12 @@
 {
   "Version": 1,
   "WorkspaceRootPath": "C:\\Users\\NAGIBATEL666\\Documents\\nyctophobia\\",
-  "Documents": [],
+  "Documents": [
+    {
+      "AbsoluteMoniker": "D:0:0:{6EDFCD9E-6E1B-B295-E9BE-EBEDB6FF534B}|Assembly-CSharp.csproj|c:\\users\\nagibatel666\\documents\\nyctophobia\\assets\\scripts\\scrollpopupcontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{6EDFCD9E-6E1B-B295-E9BE-EBEDB6FF534B}|Assembly-CSharp.csproj|solutionrelative:assets\\scripts\\scrollpopupcontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    }
+  ],
   "DocumentGroupContainers": [
     {
       "Orientation": 0,
@@ -9,8 +14,21 @@
       "DocumentGroups": [
         {
           "DockedWidth": 200,
-          "SelectedChildIndex": -1,
+          "SelectedChildIndex": 0,
           "Children": [
+            {
+              "$type": "Document",
+              "DocumentIndex": 0,
+              "Title": "ScrollPopupController.cs",
+              "DocumentMoniker": "C:\\Users\\NAGIBATEL666\\Documents\\nyctophobia\\Assets\\Scripts\\ScrollPopupController.cs",
+              "RelativeDocumentMoniker": "Assets\\Scripts\\ScrollPopupController.cs",
+              "ToolTip": "C:\\Users\\NAGIBATEL666\\Documents\\nyctophobia\\Assets\\Scripts\\ScrollPopupController.cs",
+              "RelativeToolTip": "Assets\\Scripts\\ScrollPopupController.cs",
+              "ViewState": "AgIAABUAAAAAAAAAAAAAACgAAAABAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-11-28T16:24:13.815Z",
+              "EditorCaption": ""
+            },
             {
               "$type": "Bookmark",
               "Name": "ST:0:0:{cce594b6-0c39-4442-ba28-10c64ac7e89f}"

@@ -1,17 +1,20 @@
 using UnityEngine;
-using System.Collections.Generic;
 
 [CreateAssetMenu(fileName = "ToggleFloorsObjective", menuName = "Quests/Objectives/Toggle Floors")]
 public class QuestObjectiveToggleFloors : QuestObjective
 {
     [Header("Настройки поиска клеток")]
-    [Tooltip("Тег, которым помечены клетки пола (например, ToggleFloor)")]
+    [Tooltip("Тег, которым помечены клетки пола")]
     public string floorTag = "ToggleFloor";
 
     [Header("Объект для включения/выключения")]
-    [Tooltip("Точное имя объекта в сцене, который нужно включать/выключать")]
+    [Tooltip("Точное имя объекта в сцене")]
     public string targetObjectName;
 
+    // Флаг для отслеживания перезапуска игры
+    private static bool sessionStarted = false;
+
+    // Внутреннее состояние
     private bool isActive = false;
 
     public override bool CheckCompletion(PickUp item, ItemPlace place)
@@ -26,10 +29,18 @@ public class QuestObjectiveToggleFloors : QuestObjective
 
     public void Toggle()
     {
-        isActive = !isActive;
-        Debug.Log($"Переключение клеток. Состояние: {isActive}");
+        // При первом вызове в новой сессии сбрасываем состояние
+        if (!sessionStarted)
+        {
+            isActive = false;
+            sessionStarted = true;
+        }
 
-        // 1. Находим ВСЕ клетки с указанным тегом
+        // Инвертируем состояние (первый клик сделает true)
+        isActive = !isActive;
+        Debug.Log($"Переключение. Включено: {isActive}");
+
+        // Находим клетки по тегу
         GameObject[] floorObjects = GameObject.FindGameObjectsWithTag(floorTag);
 
         int changedCount = 0;
@@ -49,31 +60,32 @@ public class QuestObjectiveToggleFloors : QuestObjective
                 }
                 changedCount++;
             }
-            else
-            {
-                Debug.LogWarning($"На объекте {go.name} с тегом {floorTag} нет скрипта FloorTile!");
-            }
         }
 
         Debug.Log($"Переключено клеток: {changedCount}");
 
-        // 2. Включаем/выключаем объект (поиск по имени)
+        // Включаем/выключаем объект
         if (!string.IsNullOrEmpty(targetObjectName))
         {
             GameObject targetObj = FindObjectByNameInScene(targetObjectName);
             if (targetObj != null)
             {
                 targetObj.SetActive(isActive);
-                Debug.Log($"Объект {targetObjectName} переключен в состояние: {isActive}");
             }
             else
             {
-                Debug.LogError($"Объект с именем '{targetObjectName}' не найден в сцене!");
+                Debug.LogWarning($"Объект с именем '{targetObjectName}' не найден!");
             }
         }
     }
 
-    // Вспомогательный метод для поиска объекта по имени, даже если он выключен
+    // Сброс статической переменной при выходе из Play Mode
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStaticVariables()
+    {
+        sessionStarted = false;
+    }
+
     private GameObject FindObjectByNameInScene(string name)
     {
         GameObject[] allObjects = Resources.FindObjectsOfTypeAll<GameObject>();

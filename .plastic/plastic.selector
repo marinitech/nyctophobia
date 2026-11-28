@@ -1,4 +1,3 @@
-repository "My project/nyctophobia@10171160186590@cloud"
+rep "My project/nyctophobia@10171160186590@cloud"
   path "/"
-    br "/main"
-    co "/main"
+    smartbranch "/main"

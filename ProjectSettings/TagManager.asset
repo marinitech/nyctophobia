@@ -6,11 +6,12 @@ TagManager:
   tags:
   - Floor
   - ToggleFloor
+  - ToggleFloor2
   layers:
   - Default
   - TransparentFX
   - Ignore Raycast
-  - 
+  - wall
   - Water
   - UI
   - 

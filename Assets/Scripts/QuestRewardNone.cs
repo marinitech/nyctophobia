@@ -5,6 +5,7 @@ public class QuestRewardNone : QuestReward
 {
     public override void Execute()
     {
-        Debug.Log("Квест выполнен. Наград нет.");
+        base.Execute(); // Начислит очки, если указаны
+        Debug.Log("Пустая награда выполнена.");
     }
 }

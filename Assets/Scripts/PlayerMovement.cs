@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.SceneManagement; // Добавлено для перезапуска сцены
 using System.Collections;
 
 public class PlayerMovement : MonoBehaviour
@@ -9,6 +10,9 @@ public class PlayerMovement : MonoBehaviour
     public string floorTag = "Floor";
     public float raycastHeight = 5f;
 
+    [Header("Препятствия (Стены)")]
+    public LayerMask wallLayer;
+
     [Header("Инвентарь")]
     public Transform holdPoint;
     public GameObject currentHeldItem;
@@ -16,6 +20,7 @@ public class PlayerMovement : MonoBehaviour
     private Camera cam;
     private Vector2Int currentCell;
     private bool isMoving = false;
+    private bool isDead = false; // Флаг, чтобы не запускать перезапуск много раз за кадр
 
     void Awake()
     {
@@ -25,7 +30,10 @@ public class PlayerMovement : MonoBehaviour
 
     void Update()
     {
-        if (isMoving) return;
+        if (isMoving || isDead) return;
+
+        // ПРОВЕРКА: стоит ли игрок на выключенной клетке?
+        CheckIfStandingOnDisabledFloor();
 
         // ЛКМ — движение
         if (Input.GetMouseButtonDown(0))
@@ -46,6 +54,71 @@ public class PlayerMovement : MonoBehaviour
         }
     }
 
+    // Проверка на выключенный пол под ногами
+    void CheckIfStandingOnDisabledFloor()
+    {
+        Vector3 rayOrigin = new Vector3(transform.position.x, transform.position.y + raycastHeight, transform.position.z);
+        RaycastHit[] hits = Physics.RaycastAll(rayOrigin, Vector3.down, raycastHeight * 2f);
+
+        foreach (var hit in hits)
+        {
+            FloorTile floor = hit.collider.GetComponent<FloorTile>();
+            if (floor != null)
+            {
+                // Если нашли пол, и он выключен
+                if (!floor.IsWalkable())
+                {
+                    TriggerRestart();
+                }
+                return; // Нашли пол, дальше не смотрим
+            }
+        }
+    }
+
+    // Перезапуск сцены
+    void TriggerRestart()
+    {
+        isDead = true;
+        Debug.Log("Игрок оказался на выключенной клетке! Перезапуск сцены...");
+
+        // Загружаем текущую сцену заново
+        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+    }
+
+    void TryMoveToCell(Vector2Int targetCell)
+    {
+        int diffX = Mathf.Abs(targetCell.x - currentCell.x);
+        int diffY = Mathf.Abs(targetCell.y - currentCell.y);
+
+        if (diffX <= 1 && diffY <= 1 && (diffX != 0 || diffY != 0))
+        {
+            Vector3 targetWorldPos = CellToWorld(targetCell, transform.position.y);
+
+            if (CheckFloorAt(targetWorldPos))
+            {
+                if (IsCellBlocked(targetWorldPos))
+                {
+                    Debug.Log("На пути стена! Двигаться нельзя.");
+                    return;
+                }
+
+                float targetY = GetFloorHeight(targetCell);
+                StartCoroutine(MoveCoroutine(targetCell, targetWorldPos, targetY));
+            }
+            else
+            {
+                Debug.Log("Там нет пола!");
+            }
+        }
+    }
+
+    bool IsCellBlocked(Vector3 worldPos)
+    {
+        Vector3 halfExtents = new Vector3(0.4f, 0.5f, 0.4f);
+        Vector3 checkCenter = new Vector3(worldPos.x, worldPos.y + 0.5f, worldPos.z);
+        return Physics.CheckBox(checkCenter, halfExtents, Quaternion.identity, wallLayer);
+    }
+
     void HandleRightClick()
     {
         Ray ray = cam.ScreenPointToRay(Input.mousePosition);
@@ -64,7 +137,6 @@ public class PlayerMovement : MonoBehaviour
             if (itemClicked == null) { PickUp pickUp = hit.collider.GetComponent<PickUp>(); if (pickUp != null) itemClicked = pickUp; }
         }
 
-        // Взаимодействие с предметом (квесты, удаление, протирание)
         if (itemClicked != null)
         {
             itemClicked.OnInteract(this);
@@ -74,7 +146,9 @@ public class PlayerMovement : MonoBehaviour
         {
             PickUp catPickUp = catClicked.GetComponent<PickUp>();
             if (!catPickUp.picked && currentHeldItem == null && IsInPlayerZone(catClicked.transform.position))
+            {
                 catClicked.PickUpCat();
+            }
             return;
         }
 
@@ -91,6 +165,12 @@ public class PlayerMovement : MonoBehaviour
 
             if (placeInCell != null)
             {
+                if (IsCellBlocked(placeInCell.transform.position))
+                {
+                    Debug.Log("Место за стеной!");
+                    return;
+                }
+
                 PickUp heldItem = currentHeldItem.GetComponent<PickUp>();
                 if (heldItem != null && placeInCell.TryPlaceItem(heldItem)) return;
             }
@@ -103,10 +183,37 @@ public class PlayerMovement : MonoBehaviour
         {
             if (itemClicked.canBePickedUp)
             {
+                if (IsCellBlocked(itemClicked.transform.position))
+                {
+                    Debug.Log("Предмет за стеной!");
+                    return;
+                }
+
                 itemClicked.PickUpItem(holdPoint);
                 currentHeldItem = itemClicked.gameObject;
             }
         }
+    }
+
+    void DropHeldItemAt(Vector3 worldPoint)
+    {
+        PickUp heldPickUp = currentHeldItem.GetComponent<PickUp>();
+        if (heldPickUp == null) return;
+
+        Vector2Int targetCell = WorldToCell(worldPoint);
+        if (!IsInPlayerZone(worldPoint)) return;
+
+        float dropY = GetFloorHeight(targetCell);
+        Vector3 dropPos = new Vector3(targetCell.x + 0.5f, dropY, targetCell.y + 0.5f);
+
+        if (IsCellBlocked(dropPos))
+        {
+            Debug.Log("Нельзя выбросить предмет за стену!");
+            return;
+        }
+
+        heldPickUp.transform.position = dropPos;
+        heldPickUp.DropItem();
     }
 
     ItemPlace FindItemPlaceInCell(Vector2Int cell)
@@ -128,43 +235,9 @@ public class PlayerMovement : MonoBehaviour
         return Mathf.Abs(targetCell.x - playerCell.x) <= 1 && Mathf.Abs(targetCell.y - playerCell.y) <= 1;
     }
 
-    void DropHeldItemAt(Vector3 worldPoint)
-    {
-        PickUp heldPickUp = currentHeldItem.GetComponent<PickUp>();
-        if (heldPickUp == null) return;
-
-        Vector2Int targetCell = WorldToCell(worldPoint);
-        if (!IsInPlayerZone(worldPoint)) return;
-
-        float dropY = GetFloorHeight(targetCell);
-        heldPickUp.transform.position = new Vector3(targetCell.x + 0.5f, dropY, targetCell.y + 0.5f);
-        heldPickUp.DropItem();
-    }
-
     public void ClearHeldItem()
     {
         currentHeldItem = null;
-    }
-
-    void TryMoveToCell(Vector2Int targetCell)
-    {
-        int diffX = Mathf.Abs(targetCell.x - currentCell.x);
-        int diffY = Mathf.Abs(targetCell.y - currentCell.y);
-
-        if (diffX <= 1 && diffY <= 1 && (diffX != 0 || diffY != 0))
-        {
-            Vector3 targetWorldPos = CellToWorld(targetCell, transform.position.y);
-
-            if (CheckFloorAt(targetWorldPos))
-            {
-                float targetY = GetFloorHeight(targetCell);
-                StartCoroutine(MoveCoroutine(targetCell, targetWorldPos, targetY));
-            }
-            else
-            {
-                Debug.Log("Там нет пола!");
-            }
-        }
     }
 
     bool CheckFloorAt(Vector3 worldPos)
